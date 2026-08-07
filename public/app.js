@@ -72,26 +72,46 @@ el.fontFile.onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{cons
 function rowsToGuests(rows){
   if(!rows.length)return[];
   const norm=h=>String(h??"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const head=rows[0].map(norm),ni=head.findIndex(h=>["name","guest","guestname","recipient","recipientname"].includes(h)),pi=head.findIndex(h=>["phone","mobile","whatsapp","number","phonenumber"].includes(h)),ei=head.findIndex(h=>["email","emailaddress"].includes(h)),has=ni>=0,data=has?rows.slice(1):rows,n=has?ni:0;
-  return data.filter(r=>String(r[n]??"").trim()).map(r=>({id:++gid,name:String(r[n]??"").trim(),phone:has&&pi>=0?String(r[pi]??"").trim():"",email:has&&ei>=0?String(r[ei]??"").trim():"",status:"Pending"}));
+  const head=rows[0].map(norm),ni=head.findIndex(h=>["name","guest","guestname","recipient","recipientname"].includes(h)),pi=head.findIndex(h=>["phone","mobile","whatsapp","number","phonenumber"].includes(h)),has=ni>=0,data=has?rows.slice(1):rows,n=has?ni:0;
+  return data.filter(r=>String(r[n]??"").trim()).map(r=>({id:++gid,name:String(r[n]??"").trim(),phone:has&&pi>=0?String(r[pi]??"").trim():"",status:"Pending"}));
 }
 function addGuests(gs){if(!gs.length)return toast("No guest names found.");state.guests.push(...gs);if(!state.selectedId)state.selectedId=gs[0].id;renderGuests();updateOverlay();toast(`${gs.length} guest${gs.length===1?"":"s"} added.`)}
 el.guestFile.onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{const buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});addGuests(rowsToGuests(rows))}catch(err){console.error(err);toast("Could not read that guest file.")}finally{e.target.value=""}};
-el.addNames.onclick=()=>{const gs=el.manualNames.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(name=>({id:++gid,name,phone:"",email:"",status:"Pending"}));addGuests(gs);el.manualNames.value=""};
+el.addNames.onclick=()=>{
+  const gs=el.manualNames.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
+    const parts=line.split(/[,\t|]/).map(x=>x.trim()).filter(Boolean),candidate=parts.at(-1)||"",hasPhone=whatsappPhone(candidate).length>=8;
+    return{id:++gid,name:hasPhone?parts.slice(0,-1).join(" "):line,phone:hasPhone?candidate:"",status:"Pending"};
+  }).filter(g=>g.name);
+  addGuests(gs);el.manualNames.value="";
+};
 el.searchGuest.oninput=renderGuests;el.clearGuests.onclick=()=>{if(!state.guests.length)return;if(!confirm("Remove all guests?"))return;state.guests=[];state.selectedId=null;renderGuests();updateOverlay()};
 
 function renderGuests(){
-  const q=el.searchGuest.value.trim().toLowerCase(),list=state.guests.filter(g=>[g.name,g.phone,g.email].some(v=>String(v).toLowerCase().includes(q)));
-  if(!list.length)el.guestBody.innerHTML=`<tr><td colspan="6" class="empty-row">${state.guests.length?"No matching guests.":"No guests added yet."}</td></tr>`;
+  const q=el.searchGuest.value.trim().toLowerCase(),list=state.guests.filter(g=>[g.name,g.phone].some(v=>String(v).toLowerCase().includes(q)));
+  if(!list.length)el.guestBody.innerHTML=`<tr><td colspan="5" class="empty-row">${state.guests.length?"No matching guests.":"No guests added yet."}</td></tr>`;
   else el.guestBody.innerHTML=list.map(g=>`<tr data-id="${g.id}" class="${g.id===state.selectedId?"selected":""}">
-    <td>${state.guests.indexOf(g)+1}</td><td class="guest-name">${esc(g.name)}</td><td>${esc(g.phone||"—")}</td><td>${esc(g.email||"—")}</td>
+    <td>${state.guests.indexOf(g)+1}</td><td class="guest-name">${esc(g.name)}</td><td><input class="phone-cell" type="tel" inputmode="tel" autocomplete="off" data-phone-id="${g.id}" value="${esc(g.phone)}" placeholder="Enter phone" aria-label="WhatsApp number for ${esc(g.name)}"></td>
     <td><span class="status ${g.status.toLowerCase()}">${esc(g.status)}</span></td>
-    <td><div class="row-actions"><button class="mini" data-a="preview" data-id="${g.id}">Preview</button><button class="mini pdf" data-a="pdf" data-id="${g.id}">PDF</button><button class="mini send" data-a="send" data-id="${g.id}" ${!g.phone?"disabled":""}>WhatsApp</button></div></td></tr>`).join("");
+    <td><div class="row-actions"><button class="mini" data-a="preview" data-id="${g.id}">Preview</button><button class="mini pdf" data-a="pdf" data-id="${g.id}">PDF</button><button class="mini send" data-a="send" data-id="${g.id}">WhatsApp</button><button class="mini delete" data-a="delete" data-id="${g.id}" aria-label="Delete ${esc(g.name)}">Delete</button></div></td></tr>`).join("");
   updateStats();updateButtons();
 }
+el.guestBody.oninput=e=>{
+  const input=e.target.closest("[data-phone-id]");if(!input)return;
+  const g=state.guests.find(item=>item.id===Number(input.dataset.phoneId));if(!g)return;
+  g.phone=input.value.trim();
+  const length=whatsappPhone(g.phone).length;
+  input.classList.toggle("invalid",g.phone.length>0&&(length<8||length>15));
+};
 el.guestBody.onclick=async e=>{
+  if(e.target.closest("[data-phone-id]"))return;
   const b=e.target.closest("[data-a]"),row=e.target.closest("tr[data-id]"),id=Number(b?.dataset.id||row?.dataset.id);if(!id)return;state.selectedId=id;renderGuests();updateOverlay();
   if(!b)return;
+  if(b.dataset.a==="delete"){
+    const removed=state.guests.find(g=>g.id===id);
+    state.guests=state.guests.filter(g=>g.id!==id);
+    state.selectedId=state.guests[0]?.id??null;
+    renderGuests();updateOverlay();toast(removed?removed.name+" removed.":"Guest removed.");return;
+  }
   const g=selectedGuest();
   if(b.dataset.a==="pdf")await generateOne(g,true);
   if(b.dataset.a==="send")await sendGuest(g);
@@ -109,7 +129,7 @@ async function generateOne(g,download=true){
 }
 el.generateSelected.onclick=()=>generateOne(selectedGuest(),true);
 el.generateAll.onclick=async()=>{const old=el.generateAll.textContent;el.generateAll.disabled=true;const zip=new JSZip();try{for(let i=0;i<state.guests.length;i++){const g=state.guests[i];el.generateAll.textContent=`Generating ${i+1}/${state.guests.length}…`;const bytes=await buildPdf(g);g.status="Generated";zip.file(`${String(i+1).padStart(3,"0")}_${safeName(g.name)}_Wedding_Invitation.pdf`,bytes);if(i%5===0){renderGuests();await new Promise(r=>setTimeout(r,0))}}el.generateAll.textContent="Creating ZIP…";dl(await zip.generateAsync({type:"blob"}),"Personalized_Wedding_Invitations.zip");renderGuests();toast(`Generated ${state.guests.length} personalized invitations.`)}catch(err){console.error(err);toast("Bulk generation failed.")}finally{el.generateAll.textContent=old;updateButtons()}};
-el.sampleCsv.onclick=()=>dl(new Blob([`name,phone,email\n"શ્રી અજયભાઈ પટેલ","+919876543210",""\n"શ્રી મહેશભાઈ શાહ","+919876543211",""\n"Raj Patel & Family","+919876543212","raj@example.com"`],{type:"text/csv;charset=utf-8"}),"guest-list-sample.csv");
+el.sampleCsv.onclick=()=>dl(new Blob(["name,phone\n\"શ્રી અજયભાઈ પટેલ\",\"+919876543210\"\n\"શ્રી મહેશભાઈ શાહ\",\"+919876543211\"\n\"Raj Patel & Family\",\"+919876543212\""],{type:"text/csv;charset=utf-8"}),"guest-list-sample.csv");
 
 function whatsappPhone(value){return String(value??"").replace(/\D/g,"")}
 function supportsFileShare(){
@@ -123,7 +143,11 @@ function whatsappChatUrl(phone,message){
 
 async function sendGuest(g){
   const phone=whatsappPhone(g?.phone);
-  if(phone.length<8||phone.length>15)return toast("Enter a valid phone number with country code.");
+  if(phone.length<8||phone.length>15){
+    const input=el.guestBody.querySelector('[data-phone-id="'+g.id+'"]');
+    if(input){input.focus();input.setCustomValidity("Enter 8–15 digits including the country code.");input.reportValidity();setTimeout(()=>input.setCustomValidity(""),0)}
+    return toast("Enter the guest's WhatsApp number with country code.");
+  }
   if(!state.pdfBytes||!state.field)return toast("Load the PDF and place the name first.");
 
   const nativeShare=supportsFileShare();

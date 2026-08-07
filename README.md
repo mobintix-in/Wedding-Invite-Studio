@@ -23,7 +23,7 @@ No WhatsApp API, Meta token, or server credentials are required.
 
 ## Manual WhatsApp sending
 
-Guest phone numbers must include the country code, for example +919876543210.
+Guest phone numbers must include the country code, for example +919876543210. Imported numbers can be edited directly in the guest table.
 
 Click WhatsApp for a guest to:
 
@@ -35,7 +35,7 @@ Choose WhatsApp from the phone's share sheet and confirm the recipient. Browsers
 
 ## Guest file format
 
-CSV or Excel columns: name, phone, email.
+CSV or Excel columns: name, phone.
 
 The name is required. The phone is required only for opening a WhatsApp chat.
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Wedding Invite Studio</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="app">
@@ -58,7 +58,7 @@
 
           <div class="grid2">
             <label>Font size
-              <input id="fontSize" type="number" min="8" max="100" value="23">
+              <input id="fontSize" type="number" min="8" max="100" value="15">
             </label>
             <label>Max width
               <input id="maxWidth" type="number" min="80" max="900" value="340">
@@ -110,20 +110,20 @@
             <span class="num">3</span>
             <div>
               <h2>Guest list</h2>
-              <p>CSV, Excel, or pasted names.</p>
+              <p>CSV, Excel, or name and phone lines.</p>
             </div>
           </div>
 
           <label class="drop compact" for="guestFile">
             <input id="guestFile" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
             <strong>Import guest file</strong>
-            <small>Columns: name, phone, email</small>
+            <small>Columns: name, phone</small>
           </label>
 
           <div class="divider"><span>or paste</span></div>
 
-          <textarea id="manualNames" rows="5" placeholder="શ્રી અજયભાઈ પટેલ&#10;શ્રી મહેશભાઈ શાહ&#10;Raj Patel & Family"></textarea>
-          <button id="addNames" class="secondary full">Add pasted names</button>
+          <textarea id="manualNames" rows="5" placeholder="Family"></textarea>
+          <button id="addNames" class="secondary full">Add guests</button>
 
           <div class="stats">
             <div><strong id="guestCount">0</strong><span>Guests</span></div>
@@ -196,13 +196,12 @@
                   <th>#</th>
                   <th>Guest</th>
                   <th>Phone</th>
-                  <th>Email</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="guestBody">
-                <tr><td colspan="6" class="empty-row">No guests added yet.</td></tr>
+                <tr><td colspan="5" class="empty-row">No guests added yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -216,6 +215,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>
