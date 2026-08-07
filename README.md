@@ -17,7 +17,7 @@ Requires Node.js 20+.
 
 Run npm install, then npm start.
 
-Open http://localhost:8080.
+Open http://localhost:8080. 
 
 No WhatsApp API, Meta token, or server credentials are required.
 
