@@ -1,113 +1,46 @@
 # Wedding Invite Studio
 
-A complete HTML/CSS/JavaScript application for personalizing wedding invitation PDFs one guest at a time or in bulk.
+A browser-based application for personalizing wedding invitation PDFs one guest at a time or in bulk.
 
 ## What it does
 
-- Upload a multi-page wedding invitation PDF.
-- Preview the PDF in the browser.
-- Click exactly where the recipient name should appear.
-- Customize:
-  - font size
-  - width
-  - alignment
-  - color
-  - prefix/suffix
-  - custom Unicode `.ttf` / `.otf` font
-- Import guests from:
-  - CSV
-  - XLSX / Excel
-  - pasted names
-- Preview each guest.
-- Generate one personalized PDF.
-- Generate all personalized PDFs in a ZIP.
-- Send a personalized PDF to a guest through Meta WhatsApp Cloud API when a phone number is available.
-- Keep WhatsApp access tokens on the server, never in frontend JavaScript.
-
-## Project structure
-
-```text
-wedding-invite-studio/
-├── public/
-│   ├── index.html
-│   ├── styles.css
-│   ├── app.js
-│   ├── guest-list-sample.csv
-│   └── sample-wedding-card.pdf
-├── server.js
-├── package.json
-├── .env.example
-└── README.md
-```
+- Upload and preview a multi-page wedding invitation PDF.
+- Place and style each recipient's name.
+- Import guests from CSV, Excel, or pasted names.
+- Generate one personalized PDF or download all invitations as a ZIP.
+- Download a guest's personalized PDF and open their WhatsApp chat for manual sending.
+- Support Gujarati and other Unicode text with optional custom fonts.
 
 ## Run
 
 Requires Node.js 20+.
 
-```bash
-npm install
-cp .env.example .env
-npm start
-```
+Run npm install, then npm start.
 
-On Windows PowerShell:
+Open http://localhost:8080.
 
-```powershell
-npm install
-Copy-Item .env.example .env
-npm start
-```
+No WhatsApp API, Meta token, or server credentials are required.
 
-Open:
+## Manual WhatsApp sending
 
-```text
-http://localhost:8080
-```
+Guest phone numbers must include the country code, for example +919876543210.
 
-The PDF generation works even if WhatsApp is not configured.
+Click WhatsApp for a guest to:
 
-## WhatsApp setup
+1. Generate and download that guest's personalized PDF.
+2. Open the guest's chat in WhatsApp or WhatsApp Web.
+3. Attach the downloaded PDF and send it manually.
 
-Add these values to `.env`:
-
-```env
-WHATSAPP_TOKEN=...
-WHATSAPP_PHONE_NUMBER_ID=...
-WHATSAPP_API_VERSION=v23.0
-```
-
-Restart the server after changing `.env`.
-
-The app sends the personalized PDF as a WhatsApp **document** message. Meta rules still apply: recipient consent, messaging windows, and approved templates where required.
+Choose WhatsApp from the phone's share sheet and confirm the recipient. Browsers cannot press WhatsApp's final Send button automatically. If the desktop chat does not open, allow pop-ups for the site.
 
 ## Guest file format
 
-CSV / Excel columns:
+CSV or Excel columns: name, phone, email.
 
-```text
-name | phone | email
-```
-
-Example:
-
-```csv
-name,phone,email
-"શ્રી અજયભાઈ પટેલ","+919876543210",""
-"Raj Patel & Family","+919876543211","raj@example.com"
-```
-
-`name` is required. `phone` is required only for WhatsApp sending.
+The name is required. The phone is required only for opening a WhatsApp chat.
 
 ## Gujarati support
 
-Gujarati and other complex scripts are rendered by the browser into a transparent image and then placed on the PDF. This avoids many shaping problems that happen when PDF libraries try to draw Gujarati text directly.
+Gujarati and other complex scripts are rendered by the browser into a transparent image and placed on the PDF. For the exact visual style, upload a Unicode Gujarati .ttf or .otf font from the Custom Unicode font field.
 
-For the exact visual style, upload a Unicode Gujarati `.ttf` or `.otf` font from the **Custom Unicode font** field.
-
-## Important
-
-- The wedding-card artwork is not modified.
-- A fresh personalized copy is generated for each guest.
-- The original PDF remains unchanged.
-- Do not expose your Meta token in `public/app.js`.
-- For thousands of recipients, add a backend job queue and rate limiting instead of sending everything simultaneously.
+The original wedding-card artwork and uploaded PDF remain unchanged.

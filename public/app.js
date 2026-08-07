@@ -6,14 +6,13 @@ const $=id=>document.getElementById(id);
 const el={
   pdfInput:$("pdfInput"),loadSampleBtn:$("loadSampleBtn"),pdfMeta:$("pdfMeta"),prevPage:$("prevPage"),nextPage:$("nextPage"),pageSelect:$("pageSelect"),
   fontSize:$("fontSize"),maxWidth:$("maxWidth"),align:$("align"),textColor:$("textColor"),fontFamily:$("fontFamily"),fontFile:$("fontFile"),prefix:$("prefix"),suffix:$("suffix"),positionInfo:$("positionInfo"),clearPosition:$("clearPosition"),
-  guestFile:$("guestFile"),manualNames:$("manualNames"),addNames:$("addNames"),guestCount:$("guestCount"),generatedCount:$("generatedCount"),sentCount:$("sentCount"),
+  guestFile:$("guestFile"),manualNames:$("manualNames"),addNames:$("addNames"),guestCount:$("guestCount"),generatedCount:$("generatedCount"),openedCount:$("openedCount"),
   generateSelected:$("generateSelected"),generateAll:$("generateAll"),sampleCsv:$("sampleCsv"),
   previewHint:$("previewHint"),zoomOut:$("zoomOut"),zoomIn:$("zoomIn"),zoomValue:$("zoomValue"),emptyPreview:$("emptyPreview"),canvasWrap:$("canvasWrap"),pdfCanvas:$("pdfCanvas"),nameOverlay:$("nameOverlay"),
-  guestBody:$("guestBody"),searchGuest:$("searchGuest"),clearGuests:$("clearGuests"),toast:$("toast"),
-  apiBadge:$("apiBadge"),openSettingsBtn:$("openSettingsBtn"),settingsDialog:$("settingsDialog"),settingsStatus:$("settingsStatus"),defaultMessage:$("defaultMessage")
+  guestBody:$("guestBody"),searchGuest:$("searchGuest"),clearGuests:$("clearGuests"),toast:$("toast"),defaultMessage:$("defaultMessage")
 };
 
-const state={pdfBytes:null,pdfName:"",pdfDoc:null,pageNum:1,pageCount:0,renderScale:1,pdfPageSize:{width:0,height:0},field:null,guests:[],selectedId:null,customFontFamily:null,apiConfigured:false};
+const state={pdfBytes:null,pdfName:"",pdfDoc:null,pageNum:1,pageCount:0,renderScale:1,pdfPageSize:{width:0,height:0},field:null,guests:[],selectedId:null,customFontFamily:null};
 let gid=0,timer=null;
 
 function toast(msg){clearTimeout(timer);el.toast.textContent=msg;el.toast.classList.add("show");timer=setTimeout(()=>el.toast.classList.remove("show"),2600)}
@@ -27,24 +26,8 @@ function updateButtons(){
   el.pageSelect.disabled=!p;el.prevPage.disabled=!p||state.pageNum<=1;el.nextPage.disabled=!p||state.pageNum>=state.pageCount;el.zoomOut.disabled=!p;el.zoomIn.disabled=!p;el.clearPosition.disabled=!f;
   el.generateSelected.disabled=!(p&&f&&g&&s);el.generateAll.disabled=!(p&&f&&g);
 }
-function updateStats(){el.guestCount.textContent=state.guests.length;el.generatedCount.textContent=state.guests.filter(g=>g.status==="Generated").length;el.sentCount.textContent=state.guests.filter(g=>g.status==="Sent").length}
+function updateStats(){el.guestCount.textContent=state.guests.length;el.generatedCount.textContent=state.guests.filter(g=>g.status==="Generated").length;el.openedCount.textContent=state.guests.filter(g=>g.status==="Opened").length}
 function rgb(hex){const h=hex.replace("#",""),f=h.length===3?h.split("").map(c=>c+c).join(""):h;return{r:parseInt(f.slice(0,2),16),g:parseInt(f.slice(2,4),16),b:parseInt(f.slice(4,6),16)}}
-
-async function checkApi(){
-  try{
-    const r=await fetch("/api/status"); const d=await r.json();
-    state.apiConfigured=!!d.whatsappConfigured;
-    el.apiBadge.textContent=state.apiConfigured?"WhatsApp: ready":"WhatsApp: setup needed";
-    el.apiBadge.className=`status-chip ${state.apiConfigured?"ok":"bad"}`;
-    el.settingsStatus.innerHTML=state.apiConfigured
-      ?`<strong>Ready.</strong> Server has WhatsApp Cloud API credentials configured.`
-      :`<strong>Not configured.</strong> Copy <code>.env.example</code> to <code>.env</code>, then add <code>WHATSAPP_TOKEN</code> and <code>WHATSAPP_PHONE_NUMBER_ID</code>.`;
-  }catch{
-    state.apiConfigured=false;el.apiBadge.textContent="WhatsApp: server unavailable";el.apiBadge.className="status-chip bad";
-    el.settingsStatus.innerHTML="<strong>Server unavailable.</strong> Start the app with <code>npm start</code>.";
-  }
-}
-el.openSettingsBtn.onclick=()=>{checkApi();el.settingsDialog.showModal()};
 
 async function loadPdfBytes(bytes,name){
   state.pdfBytes=new Uint8Array(bytes);state.pdfName=name;
@@ -103,7 +86,7 @@ function renderGuests(){
   else el.guestBody.innerHTML=list.map(g=>`<tr data-id="${g.id}" class="${g.id===state.selectedId?"selected":""}">
     <td>${state.guests.indexOf(g)+1}</td><td class="guest-name">${esc(g.name)}</td><td>${esc(g.phone||"—")}</td><td>${esc(g.email||"—")}</td>
     <td><span class="status ${g.status.toLowerCase()}">${esc(g.status)}</span></td>
-    <td><div class="row-actions"><button class="mini" data-a="preview" data-id="${g.id}">Preview</button><button class="mini pdf" data-a="pdf" data-id="${g.id}">PDF</button><button class="mini send" data-a="send" data-id="${g.id}" ${!g.phone?"disabled":""}>Send</button></div></td></tr>`).join("");
+    <td><div class="row-actions"><button class="mini" data-a="preview" data-id="${g.id}">Preview</button><button class="mini pdf" data-a="pdf" data-id="${g.id}">PDF</button><button class="mini send" data-a="send" data-id="${g.id}" ${!g.phone?"disabled":""}>WhatsApp</button></div></td></tr>`).join("");
   updateStats();updateButtons();
 }
 el.guestBody.onclick=async e=>{
@@ -128,19 +111,48 @@ el.generateSelected.onclick=()=>generateOne(selectedGuest(),true);
 el.generateAll.onclick=async()=>{const old=el.generateAll.textContent;el.generateAll.disabled=true;const zip=new JSZip();try{for(let i=0;i<state.guests.length;i++){const g=state.guests[i];el.generateAll.textContent=`Generating ${i+1}/${state.guests.length}…`;const bytes=await buildPdf(g);g.status="Generated";zip.file(`${String(i+1).padStart(3,"0")}_${safeName(g.name)}_Wedding_Invitation.pdf`,bytes);if(i%5===0){renderGuests();await new Promise(r=>setTimeout(r,0))}}el.generateAll.textContent="Creating ZIP…";dl(await zip.generateAsync({type:"blob"}),"Personalized_Wedding_Invitations.zip");renderGuests();toast(`Generated ${state.guests.length} personalized invitations.`)}catch(err){console.error(err);toast("Bulk generation failed.")}finally{el.generateAll.textContent=old;updateButtons()}};
 el.sampleCsv.onclick=()=>dl(new Blob([`name,phone,email\n"શ્રી અજયભાઈ પટેલ","+919876543210",""\n"શ્રી મહેશભાઈ શાહ","+919876543211",""\n"Raj Patel & Family","+919876543212","raj@example.com"`],{type:"text/csv;charset=utf-8"}),"guest-list-sample.csv");
 
+function whatsappPhone(value){return String(value??"").replace(/\D/g,"")}
+function supportsFileShare(){
+  if(typeof navigator.share!=="function")return false;
+  const probe=new File([""],"invitation.pdf",{type:"application/pdf"});
+  return typeof navigator.canShare!=="function"||navigator.canShare({files:[probe]});
+}
+function whatsappChatUrl(phone,message){
+  return "https://wa.me/"+phone+(message?"?text="+encodeURIComponent(message):"");
+}
+
 async function sendGuest(g){
-  if(!g?.phone)return toast("This guest has no phone number.");
-  if(!state.apiConfigured){el.settingsDialog.showModal();await checkApi();return}
+  const phone=whatsappPhone(g?.phone);
+  if(phone.length<8||phone.length>15)return toast("Enter a valid phone number with country code.");
   if(!state.pdfBytes||!state.field)return toast("Load the PDF and place the name first.");
-  const original=g.status;g.status="Generated";renderGuests();
+
+  const nativeShare=supportsFileShare();
+  const chatWindow=nativeShare?null:window.open("about:blank","_blank");
+  if(!nativeShare&&!chatWindow)return toast("Allow pop-ups to open WhatsApp.");
+
   try{
-    const bytes=await buildPdf(g),file=new File([bytes],`${safeName(g.name)}_Wedding_Invitation.pdf`,{type:"application/pdf"}),form=new FormData();
-    form.append("phone",g.phone);form.append("caption",el.defaultMessage.value.trim());form.append("document",file);
-    const r=await fetch("/api/send-whatsapp",{method:"POST",body:form}),d=await r.json();
-    if(!r.ok)throw new Error(d.error||"Send failed");
-    g.status="Sent";renderGuests();toast(`Sent to ${g.name}.`);
-  }catch(err){console.error(err);g.status="Failed";renderGuests();toast(err.message||"WhatsApp send failed.")}
+    const bytes=await buildPdf(g),fileName=safeName(g.name)+"_Wedding_Invitation.pdf";
+    const file=new File([bytes],fileName,{type:"application/pdf"}),message=el.defaultMessage.value.trim();
+
+    if(nativeShare){
+      try{
+        await navigator.share({files:[file],title:"Wedding Invitation",text:message});
+        g.status="Shared";renderGuests();toast("Invitation shared for "+g.name+".");return;
+      }catch(shareError){
+        if(shareError.name==="AbortError")return;
+        dl(file,fileName);
+        window.location.href=whatsappChatUrl(phone,message);
+      }
+    }else{
+      dl(file,fileName);
+      chatWindow.location.replace(whatsappChatUrl(phone,message));
+    }
+
+    g.status="Opened";renderGuests();toast("PDF downloaded. Attach it in "+g.name+"'s WhatsApp chat.");
+  }catch(err){
+    console.error(err);if(chatWindow)chatWindow.close();g.status="Failed";renderGuests();toast("Could not prepare the WhatsApp invitation.");
+  }
 }
 
 window.addEventListener("resize",()=>{if(state.pdfDoc){clearTimeout(window.__rt);window.__rt=setTimeout(renderPage,180)}});
-renderGuests();updateButtons();checkApi();
+renderGuests();updateButtons();
