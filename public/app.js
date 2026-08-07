@@ -9,7 +9,7 @@ const el={
   guestFile:$("guestFile"),manualNames:$("manualNames"),addNames:$("addNames"),guestCount:$("guestCount"),generatedCount:$("generatedCount"),openedCount:$("openedCount"),
   generateSelected:$("generateSelected"),generateAll:$("generateAll"),sampleCsv:$("sampleCsv"),
   previewHint:$("previewHint"),zoomOut:$("zoomOut"),zoomIn:$("zoomIn"),zoomValue:$("zoomValue"),emptyPreview:$("emptyPreview"),canvasWrap:$("canvasWrap"),pdfCanvas:$("pdfCanvas"),nameOverlay:$("nameOverlay"),
-  guestBody:$("guestBody"),searchGuest:$("searchGuest"),clearGuests:$("clearGuests"),toast:$("toast"),defaultMessage:$("defaultMessage")
+  guestBody:$("guestBody"),searchGuest:$("searchGuest"),clearGuests:$("clearGuests"),toast:$("toast"),defaultMessage:$("defaultMessage"),copyMessage:$("copyMessage")
 };
 
 const state={pdfBytes:null,pdfName:"",pdfDoc:null,pageNum:1,pageCount:0,renderScale:1,pdfPageSize:{width:0,height:0},field:null,guests:[],selectedId:null,customFontFamily:null};
@@ -141,6 +141,13 @@ function whatsappChatUrl(phone,message){
   return "https://wa.me/"+phone+(message?"?text="+encodeURIComponent(message):"");
 }
 
+function copyWhatsAppMessage(){
+  const text=el.defaultMessage.value.trim();if(!text)return false;
+  const area=document.createElement("textarea");area.value=text;area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";
+  document.body.appendChild(area);area.select();
+  const copied=document.execCommand("copy");area.remove();return copied;
+}
+el.copyMessage.onclick=()=>toast(copyWhatsAppMessage()?"WhatsApp message copied.":"Could not copy the message.");
 async function sendGuest(g){
   const phone=whatsappPhone(g?.phone);
   if(phone.length<8||phone.length>15){
@@ -160,8 +167,9 @@ async function sendGuest(g){
 
     if(nativeShare){
       try{
+        const copied=copyWhatsAppMessage();
         await navigator.share({files:[file],title:"Wedding Invitation",text:message});
-        g.status="Shared";renderGuests();toast("Invitation shared for "+g.name+".");return;
+        g.status="Shared";renderGuests();toast(copied?"Invitation shared. Message copied for WhatsApp.":"Invitation shared for "+g.name+".");return;
       }catch(shareError){
         if(shareError.name==="AbortError")return;
         dl(file,fileName);
